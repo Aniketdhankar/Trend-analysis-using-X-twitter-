@@ -7,17 +7,17 @@ from transformers import pipeline
 import secrets
 import hashlib
 import base64
-import csv
 import os
+from csv_sentiment import classify_texts, read_tweet_texts, summarize_rows, write_sentiment_rows
 
 # Setup Flask App
 app = Flask(__name__)
-app.secret_key = 'REPLACE_WITH_YOUR_SECRET_KEY'
+app.secret_key = os.environ.get("FLASK_SECRET_KEY", secrets.token_urlsafe(32))
 
-# Twitter API Credentials (Insert your real keys before running locally)
-CLIENT_ID = 'REPLACE_WITH_YOUR_TWITTER_CLIENT_ID'
-CLIENT_SECRET = 'REPLACE_WITH_YOUR_TWITTER_CLIENT_SECRET'
-REDIRECT_URI = 'http://127.0.0.1:5000/callback'
+# Twitter API Credentials
+CLIENT_ID = os.environ.get("TWITTER_CLIENT_ID", "")
+CLIENT_SECRET = os.environ.get("TWITTER_CLIENT_SECRET", "")
+REDIRECT_URI = os.environ.get("TWITTER_REDIRECT_URI", "http://127.0.0.1:5000/callback")
 AUTHORIZATION_URL = 'https://twitter.com/i/oauth2/authorize'
 TOKEN_URL = 'https://api.twitter.com/2/oauth2/token'
 
@@ -31,12 +31,25 @@ def generate_code_challenge(code_verifier):
     sha256 = hashlib.sha256(code_verifier.encode('utf-8')).digest()
     return base64.urlsafe_b64encode(sha256).decode('utf-8').rstrip('=')
 
+def require_twitter_config():
+    missing = []
+    if not CLIENT_ID:
+        missing.append("TWITTER_CLIENT_ID")
+    if not CLIENT_SECRET:
+        missing.append("TWITTER_CLIENT_SECRET")
+    if missing:
+        return f"Set {', '.join(missing)} before using OAuth.", 400
+    return None
+
 @app.route('/')
 def index():
     return render_template('index.html')
 
 @app.route('/authorize', methods=['POST'])
 def authorize():
+    config_error = require_twitter_config()
+    if config_error:
+        return config_error
     topic = request.form.get('topic')
     tweet_count = int(request.form.get('tweet_count'))
     session['topic'] = topic
@@ -58,6 +71,9 @@ def authorize():
 
 @app.route('/callback')
 def callback():
+    config_error = require_twitter_config()
+    if config_error:
+        return config_error
     auth_code = request.args.get('code')
     state = request.args.get('state')
     if not auth_code or not state:
@@ -87,35 +103,31 @@ def fetch_tweets():
         return redirect(url_for('index'))
     client = tweepy.Client(bearer_token=session['access_token'])
     tweets = client.search_recent_tweets(query=topic, max_results=tweet_count)
-    positive, negative, neutral = [], [], []
-    for tweet in tweets.data:
-        sentiment = sentiment_analyzer(tweet.text)[0]
-        label = sentiment['label'].lower()
-        if label == 'positive':
-            positive.append(tweet.text)
-        elif label == 'negative':
-            negative.append(tweet.text)
-        else:
-            neutral.append(tweet.text)
-    sentiment_data = {
-        'positive': len(positive),
-        'negative': len(negative),
-        'neutral': len(neutral)
-    }
-    with open('sentiment_analysis_results.csv', 'w', newline='', encoding='utf-8') as f:
-        writer = csv.writer(f)
-        writer.writerow(['sentiment', 'tweet'])
-        for tweet in positive:
-            writer.writerow(['positive', tweet])
-        for tweet in negative:
-            writer.writerow(['negative', tweet])
-        for tweet in neutral:
-            writer.writerow(['neutral', tweet])
+    tweet_texts = [tweet.text for tweet in tweets.data or []]
+    rows = classify_texts(tweet_texts, sentiment_analyzer)
+    sentiment_data = summarize_rows(rows)
+    write_sentiment_rows('sentiment_analysis_results.csv', rows)
     return jsonify({
         'sentiment_data': sentiment_data,
-        'positive_tweets': positive,
-        'negative_tweets': negative,
-        'neutral_tweets': neutral
+        'positive_tweets': [row['tweet'] for row in rows if row['sentiment'] == 'positive'],
+        'negative_tweets': [row['tweet'] for row in rows if row['sentiment'] == 'negative'],
+        'neutral_tweets': [row['tweet'] for row in rows if row['sentiment'] == 'neutral']
+    })
+
+@app.route('/analyze_csv', methods=['POST'])
+def analyze_csv():
+    uploaded_file = request.files.get('tweet_csv')
+    if uploaded_file is None or uploaded_file.filename == '':
+        return "Upload a CSV file first.", 400
+    try:
+        tweet_texts = read_tweet_texts(uploaded_file)
+    except ValueError as error:
+        return str(error), 400
+    rows = classify_texts(tweet_texts, sentiment_analyzer)
+    write_sentiment_rows('sentiment_analysis_results.csv', rows)
+    return jsonify({
+        'sentiment_data': summarize_rows(rows),
+        'rows': rows
     })
 
 if __name__ == '__main__':

@@ -1,4 +1,4 @@
-## 🐦 Trend Analysis using X (Twitter) — Sentiment Analyzer
+## 🐦 Trend Analysis using X (Twitter) - Sentiment Analyzer
 
 Analyze real-time sentiments around trending topics on **Twitter (X)** using OAuth2, AI-based NLP models, and a sleek web interface built with **Flask**.
 
@@ -9,6 +9,7 @@ Analyze real-time sentiments around trending topics on **Twitter (X)** using OAu
 * 🤖 **Sentiment analysis** using Hugging Face Transformers
 * 📊 **Visualizations** using Chart.js (Pie Chart + Table)
 * 📄 **Downloadable CSV** with tweet sentiments
+* 📥 **CSV upload** for reviewed TweetClaw, OpenClaw, and other tweet exports
 * 🧼 Clean UI with responsive design
 
 
@@ -45,33 +46,24 @@ cd Trend-analysis-using-X-twitter-
 
 #### 2. **Add Your API Credentials**
 
-Open `app.py` and replace the placeholders:
+Set these environment variables before using OAuth:
 
-```python
-CLIENT_ID = 'REPLACE_WITH_YOUR_TWITTER_CLIENT_ID'
-CLIENT_SECRET = 'REPLACE_WITH_YOUR_TWITTER_CLIENT_SECRET'
-app.secret_key = 'REPLACE_WITH_YOUR_SECRET_KEY'
+```bash
+export TWITTER_CLIENT_ID="your-client-id"
+export TWITTER_CLIENT_SECRET="your-client-secret"
+export FLASK_SECRET_KEY="a-random-secret"
+export TWITTER_REDIRECT_URI="http://127.0.0.1:5000/callback"
 ```
 
 ---
 
-#### 3. **Install Required Packages Manually**
+#### 3. **Install Required Packages**
 
-You need the following Python libraries:
+Use the pinned project dependency list:
 
 ```bash
-pip install flask
-pip install tweepy
-pip install requests
-pip install transformers
-pip install torch  # Required for transformers
+pip install -r requirements.txt
 ```
-
-> ✅ Optional: If you want to load `.env` files in the future, install `python-dotenv`:
->
-> ```bash
-> pip install python-dotenv
-> ```
 
 ---
 
@@ -81,14 +73,21 @@ pip install torch  # Required for transformers
 python app.py
 ```
 
-Visit: [http://127.0.0.1:5000](http://127.0.0.1:5000)
+Visit: `http://127.0.0.1:5000`
+
+### 📥 CSV Uploads
+
+The `/analyze_csv` route accepts CSV exports with any of these text columns:
+`tweet`, `text`, `full_text`, `content`, `body`, or `message`. This makes the
+app work with reviewed TweetClaw and OpenClaw exports without requiring a live
+OAuth session for every batch.
 
 
 ### 🔒 Security Note
 
 For real deployment:
 
-* Store secrets in environment variables or `.env` (currently hardcoded)
+* Store secrets in environment variables or `.env`
 * Set `debug=False` in production
 
 ---
@@ -102,4 +101,3 @@ Pull requests are welcome. For major changes, please open an issue first to disc
 ### 📜 License
 
 This project is licensed under the MIT License.
-
