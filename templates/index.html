@@ -119,6 +119,13 @@
 
             <button type="submit">Authorize and Analyze Tweets</button>
         </form>
+
+        <form action="{{ url_for('analyze_csv') }}" method="post" enctype="multipart/form-data">
+            <label for="tweet_csv">Analyze a CSV Export</label>
+            <input type="file" id="tweet_csv" name="tweet_csv" accept=".csv" required>
+
+            <button type="submit">Analyze CSV</button>
+        </form>
     </div>
 
 </body>
